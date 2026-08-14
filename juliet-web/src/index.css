@@ -656,21 +656,18 @@ header.top {
 /* ---------- Command Center tabs ---------- */
 .tabbar {
   display: flex;
+  flex-wrap: wrap; /* wrap to a second row rather than clipping a tab out of reach */
   gap: 2px;
   align-items: stretch;
   border-bottom: 1px solid var(--line);
   margin: 22px 0 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabbar::-webkit-scrollbar {
-  display: none;
 }
 .tab {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 10px 9px;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
@@ -678,7 +675,7 @@ header.top {
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   cursor: pointer;

@@ -32,3 +32,9 @@ export function oppTint(o: Opportunity): Tint {
 export function tierOf(tint: Tint): number {
   return tint === "red" ? 0 : tint === "amber" ? 1 : 2;
 }
+
+// Same tiering keyed straight off urgency (for notifications, which have no tint):
+// high → 0, normal → 1, low → 2.
+export function urgencyTier(u: "low" | "normal" | "high"): number {
+  return u === "high" ? 0 : u === "normal" ? 1 : 2;
+}

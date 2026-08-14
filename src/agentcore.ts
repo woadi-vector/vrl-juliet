@@ -43,11 +43,33 @@ async function main() {
   const { buildJuliet } = await import("./agent");
   const { runBackgroundSweep } = await import("./loop");
   const { replyText } = await import("./reply");
+  const { supabaseAdmin } = await import("./db");
 
-  const baseCtx = {
-    userId: process.env.JULIET_USER_ID ?? "",
-    workspaceId: process.env.JULIET_WORKSPACE_ID ?? "",
-  };
+  // Default caller identity for unattended runs (the EventBridge sweep posts no
+  // userId). Web chat always carries the authenticated caller's sub from the proxy.
+  const defaultUserId = process.env.JULIET_USER_ID ?? "";
+
+  // Resolve the workspace FROM THE CALLER — their active workspace, else their first
+  // membership. Fail closed to "" (→ empty workspace-scoped reads); NEVER fall back
+  // to a global/operator workspace. This is what makes per-tenant Ask safe: a demo
+  // caller can only ever read their own tenant's workspace-scoped data, and the
+  // operator's sweep resolves the operator's own workspace from their userId.
+  async function resolveWorkspace(userId: string): Promise<string> {
+    const { data: us } = await supabaseAdmin
+      .from("user_settings")
+      .select("active_workspace_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (us?.active_workspace_id) return us.active_workspace_id as string;
+    const { data: m } = await supabaseAdmin
+      .from("workspace_members")
+      .select("workspace_id")
+      .eq("user_id", userId)
+      .order("joined_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return (m?.workspace_id as string | undefined) ?? "";
+  }
 
   const server = createServer(async (req, res) => {
     try {
@@ -71,14 +93,14 @@ async function main() {
       }
       const action = payload.action ?? "chat";
       const sessionId = (req.headers[SESSION_HEADER] as string) ?? payload.session_id ?? null;
-      // Per-request tenant override is allowed; defaults come from secrets/env.
-      const ctx = {
-        userId: payload.userId ?? baseCtx.userId,
-        workspaceId: payload.workspaceId ?? baseCtx.workspaceId,
-      };
-      if (!ctx.userId || !ctx.workspaceId) {
-        return send(res, 500, { error: "JULIET_USER_ID / JULIET_WORKSPACE_ID not configured" });
+      // Identity comes from the caller (proxy sets userId = verified JWT sub); the
+      // workspace is DERIVED from that identity, never a global default. payload
+      // workspaceId is deliberately ignored so a caller can't read another tenant.
+      const userId = payload.userId ?? defaultUserId;
+      if (!userId) {
+        return send(res, 500, { error: "no caller identity (JULIET_USER_ID unset and no userId in payload)" });
       }
+      const ctx = { userId, workspaceId: await resolveWorkspace(userId) };
 
       if (action === "chat") {
         const prompt = payload.prompt ?? payload.input ?? "Give me my week ahead.";

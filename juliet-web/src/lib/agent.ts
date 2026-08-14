@@ -6,18 +6,9 @@
 // endpoint isn't configured, the UI shows a "connect the agent" hint instead — the
 // rest of the Command Center (RLS reads, realtime) works regardless.
 
-import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
 export const agentConfigured = (): boolean => !!import.meta.env.VITE_AGENT_ENDPOINT;
-
-// Ask Juliet is DISABLED for demo/judge accounts. The AgentCore runtime scopes
-// user-owned reads to the caller's JWT sub, but falls back to the operator's
-// workspace id for workspace-scoped reads — so a demo account's Ask could surface
-// the real workspace's opportunities/knowledge. Until the runtime derives the
-// workspace from the caller too, we hard-disable Ask for demo users. The Command
-// Center itself is fully RLS-scoped to the demo tenant and stays operable.
-export const isDemoUser = (user: User | null): boolean => user?.user_metadata?.demo === true;
 
 export async function chatWithJuliet(prompt: string): Promise<string> {
   const endpoint = import.meta.env.VITE_AGENT_ENDPOINT;

@@ -10,6 +10,7 @@
 
 import { tool } from "@strands-agents/sdk";
 import { supabaseAdmin } from "../db";
+import { sameIssue } from "./dedupe";
 import type { ToolContext } from "../context";
 
 type Channel = "auto" | "sms" | "push" | "email";
@@ -45,6 +46,28 @@ export function notifyTool(ctx: ToolContext) {
     callback: async (input: any) => {
       const { title, body, urgency = "normal", channel = "auto", to_user_id } = input;
       const target = to_user_id ?? ctx.userId;
+
+      // Collapse repeat nudges: if there's already an UNREAD notification for the
+      // same issue, refresh it instead of stacking another (this is what let the
+      // feed pile up with the same "NV033 due today" every sweep). Once Jason reads
+      // it, a later sweep is free to nudge again.
+      const { data: unread } = await supabaseAdmin
+        .from("notifications")
+        .select("id, title")
+        .eq("user_id", target)
+        .is("read_at", null)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const twin = (unread ?? []).find((n) => sameIssue(title, n.title));
+      if (twin) {
+        const { error: upErr } = await supabaseAdmin
+          .from("notifications")
+          .update({ title, body, urgency, channel, created_at: new Date().toISOString() })
+          .eq("id", twin.id);
+        if (upErr) throw new Error(upErr.message);
+        await dispatch(channel, target, title, body);
+        return `Refreshed existing unread notification (${twin.id}) for this issue — no duplicate.`;
+      }
 
       const { data, error } = await supabaseAdmin
         .from("notifications")

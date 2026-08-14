@@ -81,6 +81,8 @@ export function Decisions() {
             data-guide-id={d.id}
             data-guide-kind="decision"
             data-guide-status={d.urgency === "high" ? "red" : d.urgency === "normal" ? "amber" : "green"}
+            // A pending decision needs an approve/decline/snooze — actionable; she parks.
+            data-guide-actionable={d.status === "pending" ? "true" : "false"}
             tabIndex={0}
           >
             <div className="d-head">

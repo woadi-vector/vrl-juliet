@@ -83,6 +83,8 @@ export function Opportunities() {
             data-guide-id={o.id}
             data-guide-kind="opportunity"
             data-guide-status={soon ? "amber" : "green"}
+            // Opportunities are reference — nothing to approve here, just a heads-up.
+            data-guide-actionable="false"
             tabIndex={0}
           >
             <div>

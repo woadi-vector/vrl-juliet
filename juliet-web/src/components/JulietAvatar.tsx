@@ -181,7 +181,11 @@ export function JulietAvatar({
     return () => { cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); };
   }, [mood, badge]);
 
-  const bubbleVisible = showBubble && bubble && (mood === 'speaking' || mood === 'happy' || mood === 'alert');
+  // Ask-flow bubbles (speaking/happy) surface on the avatar. The 'alert' bubble is
+  // suppressed on the guide, since the guide layer shows its own urgent card bubble
+  // there — one bubble at a time, never two stacked over her.
+  const bubbleVisible =
+    showBubble && bubble && (mood === 'speaking' || mood === 'happy' || (mood === 'alert' && !guide));
 
   return (
     <div className="ja" ref={rootRef}>

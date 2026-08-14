@@ -61,9 +61,16 @@ export function Today() {
             />
             Juliet guides me
           </label>
-          {/* Juliet assistant chip — the calm brand avatar (mood only). */}
+          {/* Juliet name chip — a static mark only. Her single animated presence
+              is the rail guide below; there's no second avatar here anymore. */}
           <div className="assistant" title="Your assistant">
-            <JulietAvatar size={30} />
+            <span className="assistant-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16">
+                <circle cx="12" cy="12" r="11" fill="#0E2135" />
+                <circle cx="12" cy="7" r="2.3" fill="#29ABE2" />
+                <path d="M8 14.5 Q12 17.5 16 14.5" fill="none" stroke="#29ABE2" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </span>
             <span className="nm">Juliet</span>
           </div>
           {user?.email && <span className="email">{user.email}</span>}
@@ -74,10 +81,13 @@ export function Today() {
       </header>
 
       <main className="stage" ref={stageRef}>
-        {/* The traveling guide. Absolutely positioned; the hook drives translateY.
-            Decorative/guidance — hidden from assistive tech (the cards are the content). */}
+        {/* Juliet's single presence. At rest she docks here (top of the rail),
+            breathing and neutral. She shows the Ask-flow mood reactions right here
+            (thinking → speaking → idle) AND travels/tints/points as the guide.
+            Decorative — hidden from assistive tech (the cards + reply text are the
+            content); showBubble lets her Ask replies surface at the dock. */}
         <div className="jguide" ref={guideRef} aria-hidden="true">
-          <JulietAvatar guide size={60} showBubble={false} />
+          <JulietAvatar guide size={60} showBubble />
           <div className="jguide-bubble" ref={bubbleRef} />
         </div>
 

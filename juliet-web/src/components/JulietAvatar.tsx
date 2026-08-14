@@ -21,13 +21,13 @@ const CSS = `
 @keyframes ja-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 .ja .ja-fig svg{display:block; overflow:visible}
 
-.ja .ring{fill:none; stroke:#29ABE2; stroke-width:6; opacity:.9; filter:drop-shadow(0 0 5px rgba(41,171,226,.5))}
-.ja .ring-dash{fill:none; stroke:#29ABE2; stroke-width:6; stroke-linecap:round; opacity:0; stroke-dasharray:40 420; transform-origin:100px 108px}
+.ja .ring{fill:none; stroke:var(--ja-accent,#29ABE2); stroke-width:6; opacity:.9; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--ja-accent,#29ABE2) 55%, transparent)); transition:stroke .4s}
+.ja .ring-dash{fill:none; stroke:var(--ja-accent,#29ABE2); stroke-width:6; stroke-linecap:round; opacity:0; stroke-dasharray:40 420; transform-origin:100px 108px}
 .ja .ja-fig.thinking .ring{opacity:.25}
 .ja .ja-fig.thinking .ring-dash{opacity:1; animation:ja-spin 1.4s linear infinite}
 @keyframes ja-spin{to{transform:rotate(360deg)}}
 
-.ja .spark{fill:#29ABE2; transform-box:fill-box; transform-origin:center; filter:drop-shadow(0 0 4px rgba(41,171,226,.8)); animation:ja-spk 3s ease-in-out infinite}
+.ja .spark{fill:var(--ja-accent,#29ABE2); transform-box:fill-box; transform-origin:center; filter:drop-shadow(0 0 4px color-mix(in srgb, var(--ja-accent,#29ABE2) 70%, transparent)); transition:fill .4s; animation:ja-spk 3s ease-in-out infinite}
 @keyframes ja-spk{0%,100%{opacity:.85}50%{opacity:1}}
 .ja .ja-fig.thinking .spark{animation-duration:.7s}
 
@@ -40,13 +40,13 @@ const CSS = `
 .ja .ja-fig.happy .eyes-normal,.ja .ja-fig.celebrate .eyes-normal{opacity:0}
 .ja .ja-fig.happy .eyes-happy,.ja .ja-fig.celebrate .eyes-happy{opacity:1}
 
-.ja .mouth-idle{opacity:.9}
+.ja .mouth-idle{opacity:.9; stroke:var(--ja-accent,#29ABE2)}
 .ja .mouth-happy,.ja .mouth-speak{opacity:0}
 .ja .ja-fig.happy .mouth-idle,.ja .ja-fig.celebrate .mouth-idle{opacity:0}
 .ja .ja-fig.happy .mouth-happy,.ja .ja-fig.celebrate .mouth-happy{opacity:1}
 .ja .ja-fig.speaking .mouth-idle{opacity:0}
 .ja .ja-fig.speaking .mouth-speak{opacity:1}
-.ja .talkmouth{transform-box:fill-box; transform-origin:center}
+.ja .talkmouth{transform-box:fill-box; transform-origin:center; stroke:var(--ja-accent,#29ABE2)}
 .ja .ja-fig.speaking .talkmouth{animation:ja-talk .42s ease-in-out infinite}
 @keyframes ja-talk{0%{transform:scaleY(.2)}20%{transform:scaleY(.95)}40%{transform:scaleY(.4)}60%{transform:scaleY(1)}80%{transform:scaleY(.5)}100%{transform:scaleY(.25)}}
 
@@ -87,12 +87,43 @@ const CSS = `
   border-radius:999px; padding:6px 12px; font-size:12px; font-weight:600; white-space:nowrap; z-index:4;
   box-shadow:0 8px 20px rgba(18,38,58,.2)}
 .ja .ja-confetti{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60}
+
+/* Second axis — status tint (guide only). Recolors ring/spark/mouth via --ja-accent;
+   red also quickens her breathing. Mood 'alert' still overrides to red on its own. */
+.ja .ja-fig.tint-green{--ja-accent:#1F9D62}
+.ja .ja-fig.tint-amber{--ja-accent:#B67611}
+.ja .ja-fig.tint-red{--ja-accent:#D14343; animation:ja-breathe 1.3s ease-in-out infinite}
+.ja .mouth-happy{stroke:var(--ja-accent,#29ABE2)}
+
+/* Pointing pose (guide only): right hand reaches toward the card (to her right),
+   and a directional chevron appears and nudges outward. */
+.ja .pointer{opacity:0; fill:var(--ja-accent,#29ABE2); transition:opacity .3s}
+.ja .ja-fig.point .pointer{opacity:1; animation:ja-nudge 1s ease-in-out infinite}
+@keyframes ja-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+.ja .ja-fig.point .hand-r{transform:translate(20px,-34px) rotate(26deg); animation:none}
+.ja .ja-fig.point .hand-l{transform:translateY(-3px); animation:none}
+.ja .ja-fig.point .pupil{transform:translateX(3px)}
+
+@media (prefers-reduced-motion: reduce){
+  .ja .ja-fig.point .pointer{animation:none; opacity:1}
+  .ja .ja-fig.tint-red{animation:none}
+}
 `;
 
 const COLORS = ['#29ABE2', '#1E90C4', '#12314C', '#1F9D62', '#B67611', '#F2B01E', '#EAF3FA'];
 
-export function JulietAvatar({ size = 52, showBubble = true }: { size?: number; showBubble?: boolean }) {
-  const { mood, bubble, badge } = useJulietMood();
+export function JulietAvatar({
+  size = 52,
+  showBubble = true,
+  guide = false,
+}: {
+  size?: number;
+  showBubble?: boolean;
+  // `guide` opts this instance into the second axis (status tint + pointing pose).
+  // The header chip leaves it false, so it stays her calm neutral-cyan self.
+  guide?: boolean;
+}) {
+  const { mood, bubble, badge, tint, pose } = useJulietMood();
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -150,7 +181,11 @@ export function JulietAvatar({ size = 52, showBubble = true }: { size?: number; 
     return () => { cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); };
   }, [mood, badge]);
 
-  const bubbleVisible = showBubble && bubble && (mood === 'speaking' || mood === 'happy' || mood === 'alert');
+  // Ask-flow bubbles (speaking/happy) surface on the avatar. The 'alert' bubble is
+  // suppressed on the guide, since the guide layer shows its own urgent card bubble
+  // there — one bubble at a time, never two stacked over her.
+  const bubbleVisible =
+    showBubble && bubble && (mood === 'speaking' || mood === 'happy' || (mood === 'alert' && !guide));
 
   return (
     <div className="ja" ref={rootRef}>
@@ -163,7 +198,18 @@ export function JulietAvatar({ size = 52, showBubble = true }: { size?: number; 
           {badge}
         </div>
       )}
-      <div className={`ja-fig ${mood}`} role="img" aria-label={`Juliet (${mood})`}>
+      <div
+        className={[
+          'ja-fig',
+          mood,
+          guide && tint !== 'neutral' ? `tint-${tint}` : '',
+          guide && pose === 'pointing' ? 'point' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        role="img"
+        aria-label={`Juliet (${mood}${guide && tint !== 'neutral' ? `, ${tint}` : ''})`}
+      >
         <svg viewBox="0 0 200 200" style={{ width: size, height: size }}>
           <defs>
             <radialGradient id="ja-orb" cx="42%" cy="38%" r="70%">
@@ -189,6 +235,9 @@ export function JulietAvatar({ size = 52, showBubble = true }: { size?: number; 
           <path className="mouth-idle" d="M86 138 Q100 146 114 138" fill="none" stroke="#29ABE2" strokeWidth="4" strokeLinecap="round" />
           <path className="mouth-happy" d="M82 136 Q100 154 118 136" fill="none" stroke="#29ABE2" strokeWidth="5" strokeLinecap="round" />
           <g className="mouth-speak"><ellipse className="talkmouth" cx="100" cy="139" rx="12" ry="9" fill="#0A1826" stroke="#29ABE2" strokeWidth="3" /></g>
+
+          {/* directional chevron — only visible in the pointing pose (guide) */}
+          <path className="pointer" d="M182 96 l16 12 -16 12 4 -12 z" />
 
           <g>
             <path className="sparkle" d="M150 60 l3 7 7 3 -7 3 -3 7 -3-7 -7-3 7-3 z" transform="translate(-4,-4) scale(.9)" />

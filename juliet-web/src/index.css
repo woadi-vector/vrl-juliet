@@ -124,6 +124,11 @@ header.top {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(41, 171, 226, 0.5);
   flex: none;
 }
+.assistant-mark {
+  display: inline-flex;
+  line-height: 0;
+  flex: none;
+}
 .assistant .nm {
   font-size: 12.5px;
   font-weight: 600;
@@ -646,4 +651,97 @@ header.top {
 }
 .linkbtn:hover {
   text-decoration: underline;
+}
+
+/* ---------- Juliet — the traveling guide ---------- */
+/* The card column is the stage; she's absolutely positioned in its left gutter and
+   the hook drives translateY to align her beside a card. Gutter + guide appear only
+   when there's room (>=760px), matching BREAKPOINT in useJulietGuide.ts. */
+.stage {
+  position: relative;
+}
+.jguide {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 60px;
+  z-index: 5;
+  transform: translateY(0);
+  display: none; /* revealed by the media query below when the gutter exists */
+  /* transition is set inline by the hook: glide normally, teleport under reduced motion */
+}
+.jguide-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(6px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+  width: 190px;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(18, 38, 58, 0.12);
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+}
+.jguide-bubble.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Card she's attending — a soft cyan ring. Also the keyboard focus affordance. */
+[data-guide-id] {
+  cursor: pointer;
+  scroll-margin-top: 90px;
+  outline: none;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.card.jg-sel,
+.opp.jg-sel,
+[data-guide-id]:focus-visible {
+  border-color: var(--cyan-bright);
+  box-shadow: 0 0 0 2px rgba(41, 171, 226, 0.28), var(--shadow);
+}
+
+@media (min-width: 760px) {
+  .stage {
+    padding-left: 88px;
+  }
+  .jguide {
+    display: block;
+  }
+}
+
+/* Movement toggle in the header. */
+.jtoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--body);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+.jtoggle input {
+  accent-color: var(--cyan-bright);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jguide-bubble {
+    transition: opacity 0.18s;
+  }
 }

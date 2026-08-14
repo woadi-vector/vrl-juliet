@@ -63,8 +63,20 @@ export function Readiness() {
       {rows?.map((f) => {
         const [pillCls, pillLabel] = LEVEL_PILL[f.level];
         const [tagCls, tagLabel] = STATUS_TAG[f.status];
+        // Actionable while it still needs a human: a non-green flag that's open/
+        // escalating/unacknowledged. Once acknowledged/closed (or green), it's reference.
+        const actionable =
+          f.level !== "green" && ["open", "escalated", "unacknowledged"].includes(f.status);
         return (
-          <div className="card" key={f.id}>
+          <div
+            className="card"
+            key={f.id}
+            data-guide-id={f.id}
+            data-guide-kind="readiness"
+            data-guide-status={f.level}
+            data-guide-actionable={actionable ? "true" : "false"}
+            tabIndex={0}
+          >
             <div className="d-head">
               <div className="d-title">{f.athlete_name}</div>
               <span className={`pill ${pillCls}`}>

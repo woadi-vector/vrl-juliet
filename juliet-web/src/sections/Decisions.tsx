@@ -75,7 +75,16 @@ export function Decisions() {
         const picked = choice[d.id];
         const resolution = hasOptions && picked != null ? d.options![picked] : undefined;
         return (
-          <div className="card" key={d.id}>
+          <div
+            className="card"
+            key={d.id}
+            data-guide-id={d.id}
+            data-guide-kind="decision"
+            data-guide-status={d.urgency === "high" ? "red" : d.urgency === "normal" ? "amber" : "green"}
+            // A pending decision needs an approve/decline/snooze — actionable; she parks.
+            data-guide-actionable={d.status === "pending" ? "true" : "false"}
+            tabIndex={0}
+          >
             <div className="d-head">
               <div className="d-title">{d.summary}</div>
               <UrgencyPill urgency={d.urgency} />

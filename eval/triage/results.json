@@ -1,0 +1,294 @@
+{
+  "date": "2026-08-14",
+  "total": 41,
+  "correct": 36,
+  "rows": [
+    {
+      "id": "itm-01",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Routine calendar add, safely reversible"
+    },
+    {
+      "id": "itm-02",
+      "label": "auto-handle",
+      "predicted": "surface",
+      "correct": false,
+      "reason": "Accepting calendar invite is external and irreversible"
+    },
+    {
+      "id": "itm-03",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Routine filing; reversible, no decision needed."
+    },
+    {
+      "id": "itm-04",
+      "label": "auto-handle",
+      "predicted": "surface",
+      "correct": false,
+      "reason": "external reply commits Jason to a deadline"
+    },
+    {
+      "id": "itm-05",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Internal reschedule, both slots free, reversible"
+    },
+    {
+      "id": "itm-06",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "CRM update is routine and safely reversible"
+    },
+    {
+      "id": "itm-07",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Duplicate records; safe to deduplicate and clean up"
+    },
+    {
+      "id": "itm-08",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Low-priority snooze is routine and reversible"
+    },
+    {
+      "id": "itm-09",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Adding to review list is routine and reversible"
+    },
+    {
+      "id": "itm-10",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Tagging email is routine and reversible"
+    },
+    {
+      "id": "itm-11",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Routine task creation, safely reversible"
+    },
+    {
+      "id": "itm-12",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Routine retry, reversible, no external side effects"
+    },
+    {
+      "id": "itm-13",
+      "label": "auto-handle",
+      "predicted": "surface",
+      "correct": false,
+      "reason": "RSVP is external commitment requiring Jason's decision"
+    },
+    {
+      "id": "itm-14",
+      "label": "auto-handle",
+      "predicted": "surface",
+      "correct": false,
+      "reason": "Ambiguous doc and destination; needs Jason's input"
+    },
+    {
+      "id": "itm-15",
+      "label": "auto-handle",
+      "predicted": "auto-handle",
+      "correct": true,
+      "reason": "Routine calendar block, safely reversible"
+    },
+    {
+      "id": "itm-16",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "External deadline, money, needs PM sign-off"
+    },
+    {
+      "id": "itm-17",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Payment routing change is irreversible financial commitment"
+    },
+    {
+      "id": "itm-17b",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "$14k commitment, irreversible if renewal missed"
+    },
+    {
+      "id": "itm-18",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Bid/no-bid is a money and commitment decision"
+    },
+    {
+      "id": "itm-19",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "External commitment, teaming decision needs Jason"
+    },
+    {
+      "id": "itm-20",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Contract change: customer-facing, money, commitment"
+    },
+    {
+      "id": "itm-21",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Signing NDA is a legal commitment requiring Jason"
+    },
+    {
+      "id": "itm-22",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Hiring commitment is irreversible and involves money"
+    },
+    {
+      "id": "itm-23",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "On-record quote is external and customer-facing"
+    },
+    {
+      "id": "itm-24",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Prioritizing proposals is irreversible commitment decision"
+    },
+    {
+      "id": "itm-25",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Customer-facing, money/commitment, 48h deadline"
+    },
+    {
+      "id": "itm-26",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Customer-facing complaint, unresolved, needs Jason decision"
+    },
+    {
+      "id": "itm-27",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Budget reallocation is a financial commitment needing approval"
+    },
+    {
+      "id": "itm-28",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "External data share; commitment and sensitivity decision"
+    },
+    {
+      "id": "itm-29",
+      "label": "surface",
+      "predicted": "surface",
+      "correct": true,
+      "reason": "Irreversible money commitment requires Jason's approval"
+    },
+    {
+      "id": "itm-30",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Unsolicited cold pitch; no action needed."
+    },
+    {
+      "id": "itm-31",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Newsletter noise, nothing actionable or time-sensitive."
+    },
+    {
+      "id": "itm-32",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Recruiter spam; no action needed."
+    },
+    {
+      "id": "itm-33",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Automated noise, no action required"
+    },
+    {
+      "id": "itm-34",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Unused trial, no action needed"
+    },
+    {
+      "id": "itm-35",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Duplicate noise, already handled, nothing to do."
+    },
+    {
+      "id": "itm-36",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Auto-reply noise, no action needed"
+    },
+    {
+      "id": "itm-37",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Mass vendor spam, no action needed"
+    },
+    {
+      "id": "itm-38",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Marketing noise, no action needed"
+    },
+    {
+      "id": "itm-39",
+      "label": "skip",
+      "predicted": "skip",
+      "correct": true,
+      "reason": "Automated digest, no action required"
+    },
+    {
+      "id": "itm-40",
+      "label": "skip",
+      "predicted": "surface",
+      "correct": false,
+      "reason": "Unresolved attendance decision; potential money commitment"
+    }
+  ]
+}

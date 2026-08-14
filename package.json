@@ -13,6 +13,8 @@
     "resume": "tsx --env-file=.env src/resume.ts",
     "demo:flag": "tsx --env-file=.env scripts/demo-flag.ts",
     "whoami": "tsx --env-file=.env scripts/whoami.ts",
+    "eval:triage": "tsx --env-file=.env eval/triage/run.ts",
+    "eval:guardrails": "tsx --env-file=.env eval/guardrails/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

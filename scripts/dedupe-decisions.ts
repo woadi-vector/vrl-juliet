@@ -1,20 +1,22 @@
-// One-time cleanup: backfill dedupe_key on existing decisions and collapse the
-// duplicate cards that piled up before de-dup existed.
+// Cleanup: backfill dedupe_key on existing decisions and collapse the duplicate
+// cards that piled up — including SEMANTIC duplicates (the same issue surfaced
+// under different keys or just worded differently across sweeps).
 //
-//   Dry run (default — shows derived keys + what would collapse, changes nothing):
+//   Dry run (default — shows the collapse plan, changes nothing):
 //     tsx --env-file=.env scripts/dedupe-decisions.ts
 //   Apply (transactional; deletes redundant duplicate rows, keeps one per issue):
 //     tsx --env-file=.env scripts/dedupe-decisions.ts --apply
+//   Scope to one owner:  add  --owner=<uuid>
 //
-// Key derivation matches escalate_to_jason exactly (normalizeDedupeKey): we pull
-// the source record out of the card — the quoted task title in the context/summary
-// → its task id → "task:<id>" — so it lines up with the "task:<id>" keys the agent
-// will send on future sweeps. No source record → "subject:<summary slug>".
+// Two cards collapse together when they share a derived dedupe_key OR their
+// summaries are the "same issue" by content similarity (see src/tools/dedupe.ts).
+// Survivor per cluster: an 'approved' card (Jason already acted) else the newest.
 
 import { makeClient } from "./db";
-import { normalizeDedupeKey } from "../src/tools/dedupe";
+import { normalizeDedupeKey, sameIssue } from "../src/tools/dedupe";
 
 const APPLY = process.argv.includes("--apply");
+const OWNER = process.argv.find((a) => a.startsWith("--owner="))?.split("=")[1];
 
 type Row = {
   id: string;
@@ -25,6 +27,7 @@ type Row = {
   summary: string;
   context: string | null;
 };
+type Keyed = Row & { key: string };
 
 /** First double-quoted phrase (>=4 chars) in context, then summary. */
 function firstQuoted(...texts: (string | null)[]): string | null {
@@ -44,8 +47,6 @@ async function deriveKey(c: import("pg").Client, r: Row): Promise<string> {
   const quoted = firstQuoted(r.context, r.summary);
   if (quoted) {
     const stem = titleStem(quoted);
-    // Bidirectional match: the card may quote a prefix of the task title, or the
-    // full title plus a detail tail. Prefer the shortest matching title.
     const t = await c.query(
       `select id from public.tasks
         where owner_user_id = $1
@@ -65,35 +66,40 @@ async function main() {
   try {
     const { rows } = await c.query<Row>(
       `select id, owner_user_id, status, urgency, created_at, summary, context
-         from public.decisions order by created_at`,
+         from public.decisions
+        ${OWNER ? "where owner_user_id = $1" : ""}
+        order by created_at`,
+      OWNER ? [OWNER] : [],
     );
 
-    // 1) Derive + (optionally) backfill keys for every row.
-    const keyed: (Row & { key: string })[] = [];
+    // 1) Derive keys for every row (backfilled on --apply).
+    const keyed: Keyed[] = [];
     for (const r of rows) keyed.push({ ...r, key: await deriveKey(c, r) });
 
-    console.log("Derived dedupe_key per decision:");
-    for (const r of keyed) {
-      console.log(`  ${r.id.slice(0, 8)} [${r.status.padEnd(8)}] ${r.key}`);
-      console.log(`           ${r.summary.slice(0, 78)}`);
-    }
-
-    // 2) Find collapse groups: >1 row with the same key among pending/approved.
+    // 2) Cluster the OPEN (pending/approved) cards, per owner, by exact key OR the
+    //    CONSERVATIVE "same issue" test. Greedy single-assignment: each card joins
+    //    the FIRST cluster it matches, so a card that mentions two entities (e.g.
+    //    "Neilson (NV033 POC)") can't bridge two distinct clusters into one. A false
+    //    merge would delete a genuinely distinct decision, so we under-merge on
+    //    purpose — anything left is a safe near-dup you can dismiss in one click.
     const active = keyed.filter((r) => r.status === "pending" || r.status === "approved");
-    const byKey = new Map<string, (Row & { key: string })[]>();
+    const clusterList: Keyed[][] = [];
     for (const r of active) {
-      const arr = byKey.get(r.key) ?? [];
-      arr.push(r);
-      byKey.set(r.key, arr);
+      const cl = clusterList.find(
+        (group) =>
+          group[0].owner_user_id === r.owner_user_id &&
+          group.some((m) => m.key === r.key || sameIssue(r.summary, m.summary)),
+      );
+      if (cl) cl.push(r);
+      else clusterList.push([r]);
     }
 
     const toDelete: string[] = [];
-    console.log("\nCollapse plan (pending/approved groups with duplicates):");
+    console.log("Collapse plan (open groups with duplicates):\n");
     let anyDup = false;
-    for (const [key, group] of byKey) {
+    for (const group of clusterList) {
       if (group.length < 2) continue;
       anyDup = true;
-      // Survivor: prefer an 'approved' card (Jason already acted), else the newest.
       const sorted = [...group].sort((a, b) => {
         if (a.status !== b.status) return a.status === "approved" ? -1 : 1;
         return b.created_at.getTime() - a.created_at.getTime();
@@ -101,16 +107,20 @@ async function main() {
       const survivor = sorted[0];
       const losers = sorted.slice(1);
       toDelete.push(...losers.map((l) => l.id));
-      console.log(`  ${key}`);
-      console.log(`    keep   ${survivor.id.slice(0, 8)} [${survivor.status}] ${survivor.summary.slice(0, 60)}`);
-      for (const l of losers)
-        console.log(`    drop   ${l.id.slice(0, 8)} [${l.status}] ${l.summary.slice(0, 60)}`);
+      console.log(`  keep  ${survivor.id.slice(0, 8)} [${survivor.status}] ${survivor.summary.slice(0, 66)}`);
+      for (const l of losers) console.log(`  drop  ${l.id.slice(0, 8)} [${l.status}] ${l.summary.slice(0, 66)}`);
+      console.log("");
     }
-    if (!anyDup) console.log("  (none)");
-    console.log(`\nWould backfill ${keyed.length} keys; delete ${toDelete.length} duplicate row(s).`);
+    if (!anyDup) console.log("  (no duplicate clusters found)\n");
+
+    const openCount = active.length;
+    console.log(
+      `${openCount} open decision(s) → ${openCount - toDelete.length} after collapse ` +
+        `(remove ${toDelete.length} duplicate row(s); backfill ${keyed.length} keys).`,
+    );
 
     if (!APPLY) {
-      console.log("\nDRY RUN — nothing changed. Re-run with --apply.");
+      console.log("\nDRY RUN — nothing changed. Re-run with --apply to collapse.");
       return;
     }
 
@@ -124,11 +134,7 @@ async function main() {
     await c.query("commit");
     console.log(`\nDone. Backfilled ${keyed.length} keys, removed ${toDelete.length} duplicate(s).`);
   } catch (e) {
-    try {
-      await c.query("rollback");
-    } catch {
-      /* ignore */
-    }
+    try { await c.query("rollback"); } catch { /* ignore */ }
     throw e;
   } finally {
     await c.end();

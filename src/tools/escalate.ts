@@ -7,7 +7,7 @@
 
 import { tool } from "@strands-agents/sdk";
 import { supabaseAdmin } from "../db";
-import { resolveDedupeKey } from "./dedupe";
+import { resolveDedupeKey, sameIssue } from "./dedupe";
 import type { ToolContext } from "../context";
 
 export function escalateTool(ctx: ToolContext) {
@@ -69,6 +69,29 @@ export function escalateTool(ctx: ToolContext) {
           .eq("id", existing.id);
         if (upErr) throw new Error(upErr.message);
         return `Refreshed existing ${existing.status} decision ${existing.id} for this issue (dedupe_key=${key}) — no duplicate created.`;
+      }
+
+      // Content-similarity fallback: the SAME issue often re-surfaces under a
+      // DIFFERENT key across sweeps (task:… one sweep, deadline:… or subject:… the
+      // next) or just re-worded — the exact-key check above misses those. Compare
+      // the decision text against open cards and collapse onto a clear match instead
+      // of stacking a near-duplicate. Conservative by design (a false merge would
+      // hide a real decision), so only obvious rewordings collapse here.
+      const { data: open } = await supabaseAdmin
+        .from("decisions")
+        .select("id, status, summary, dedupe_key")
+        .eq("owner_user_id", ctx.userId)
+        .in("status", ["pending", "approved"])
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const twin = (open ?? []).find((d) => sameIssue(summary, d.summary));
+      if (twin) {
+        const { error: upErr } = await supabaseAdmin
+          .from("decisions")
+          .update({ summary, options, context, urgency, created_at: new Date().toISOString() })
+          .eq("id", twin.id);
+        if (upErr) throw new Error(upErr.message);
+        return `Merged onto existing ${twin.status} decision ${twin.id} — same issue as "${twin.summary.slice(0, 48)}…" (kept dedupe_key=${twin.dedupe_key}). No duplicate created.`;
       }
 
       const { data, error } = await supabaseAdmin

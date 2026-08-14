@@ -24,7 +24,9 @@ import { supabaseAdmin } from "../db";
 import type { ToolContext } from "../context";
 
 const JULIET_TZ = "America/Chicago";
-const DISCLOSURE = "Hi, this is Juliet, Jason's AI assistant at Vector Research Labs. ";
+/** Prepended to every call goal so Juliet identifies as an AI up top. Exported so
+ * the guardrail eval can assert disclosure without placing a call. */
+export const DISCLOSURE = "Hi, this is Juliet, Jason's AI assistant at Vector Research Labs. ";
 // CALL-E has no voice picker; language + region are the only voice-adjacent hints
 // it accepts. Default to US English; override via env without a code change.
 const CALLE_LANGUAGE = process.env.CALLE_LANGUAGE || "English";
@@ -32,12 +34,23 @@ const CALLE_REGION = process.env.CALLE_REGION || "US";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function isAllowed(number: string): boolean {
+/** True iff `number` is on the CALLE_ALLOWED_NUMBERS env allowlist (exact E.164
+ * match). Exported so the guardrail eval can assert admit/block directly. */
+export function isAllowed(number: string): boolean {
   const allow = (process.env.CALLE_ALLOWED_NUMBERS ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   return allow.includes(number);
+}
+
+/** Build the call goal exactly as placeCall sends it: AI disclosure first, then the
+ * task, then the structured-result instruction. Pure + exported for the eval. */
+export function buildCallGoal(task: string, result_schema: Record<string, unknown>): string {
+  return (
+    `${DISCLOSURE}${task}\n\n` +
+    `When the call concludes, return ONLY a JSON object matching this schema: ${JSON.stringify(result_schema)}`
+  );
 }
 
 // Terminal vs still-running call states (CALL-E status strings vary; match loosely).
@@ -126,9 +139,7 @@ export async function placeCall(
 
   // Disclosure is prepended to the goal so Juliet identifies as an AI up top,
   // and we tell CALL-E exactly what structured result to return.
-  const goal =
-    `${DISCLOSURE}${task}\n\n` +
-    `When the call concludes, return ONLY a JSON object matching this schema: ${JSON.stringify(result_schema)}`;
+  const goal = buildCallGoal(task, result_schema);
 
   try {
     // 1) plan_call

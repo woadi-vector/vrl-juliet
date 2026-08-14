@@ -83,7 +83,9 @@ export function interpretAck(out: PlaceCallResult): { reached: boolean; acknowle
   return { reached, acknowledged, notes: String(notes) };
 }
 
-function deliveryTask(flag: ReadinessFlag, role: string): string {
+/** The non-diagnostic script Juliet delivers on a readiness call. Exported so the
+ * guardrail eval can lint it against a banned-phrase list without placing a call. */
+export function deliveryTask(flag: ReadinessFlag, role: string): string {
   const bits = [
     `${flag.athlete_name} has been flagged ${flag.level.toUpperCase()} on Vector Research Labs' athlete readiness board.`,
     flag.driver ? `The driver is: ${flag.driver}.` : "",

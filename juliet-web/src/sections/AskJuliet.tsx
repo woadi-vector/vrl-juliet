@@ -1,15 +1,32 @@
 import { useState, type FormEvent } from "react";
-import { agentConfigured, chatWithJuliet } from "../lib/agent";
+import { agentConfigured, isDemoUser, chatWithJuliet } from "../lib/agent";
+import { useAuth } from "../lib/auth";
 import { juliet } from "../lib/juliet-mood";
 import { Section, Card } from "../components/ui";
 
 // On-demand chat with the AgentCore-hosted core agent. Hidden entirely until the
 // endpoint is configured, so the Command Center never looks broken without it.
 export function AskJuliet() {
+  const { user } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [reply, setReply] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Data-isolation guardrail: never let a demo/judge account reach the shared
+  // runtime (which would read the operator's workspace). Show a clear disabled note.
+  if (isDemoUser(user)) {
+    return (
+      <Section title="Ask Juliet">
+        <Card>
+          <div className="d-ctx" style={{ margin: 0, color: "var(--muted)" }}>
+            Ask Juliet is turned off on the judge demo so it only ever shows demo data. The full
+            conversational agent runs live on the real account — see the walkthrough video.
+          </div>
+        </Card>
+      </Section>
+    );
+  }
 
   if (!agentConfigured()) return null;
 

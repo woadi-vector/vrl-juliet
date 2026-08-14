@@ -1,0 +1,24 @@
+{
+  "trust": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Principal": { "Service": "scheduler.amazonaws.com" },
+        "Action": "sts:AssumeRole",
+        "Condition": { "StringEquals": { "aws:SourceAccount": "ACCOUNT_ID" } }
+      }
+    ]
+  },
+  "permissions": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "InvokeJulietRuntime",
+        "Effect": "Allow",
+        "Action": "bedrock-agentcore:InvokeAgentRuntime",
+        "Resource": "arn:aws:bedrock-agentcore:us-east-2:ACCOUNT_ID:runtime/RUNTIME_ID/*"
+      }
+    ]
+  }
+}

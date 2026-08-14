@@ -1,0 +1,12 @@
+{
+  "Name": "juliet-sweep-workhours",
+  "Description": "Run Juliet's background sweep every 30 min during Central work hours.",
+  "ScheduleExpression": "cron(0/30 8-18 ? * MON-FRI *)",
+  "ScheduleExpressionTimezone": "America/Chicago",
+  "FlexibleTimeWindow": { "Mode": "OFF" },
+  "Target": {
+    "Arn": "arn:aws:scheduler:::aws-sdk:bedrockagentcore:invokeAgentRuntime",
+    "RoleArn": "arn:aws:iam::ACCOUNT_ID:role/juliet-scheduler-role",
+    "Input": "{\"AgentRuntimeArn\":\"RUNTIME_ARN\",\"RuntimeSessionId\":\"scheduled-sweep-0000000000000000000000000000000000\",\"Payload\":\"{\\\"action\\\":\\\"sweep\\\"}\"}"
+  }
+}

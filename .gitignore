@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# secrets / env — never commit real values
+.env
+.env.*
+!.env.example
+
+# deploy artifacts / local state
+deploy/agentcore/.deploy-state.json
+deploy/agentcore/secret.filled.json
+
+# CALL-E contribution staging (belongs in the awesome-phone-call-agents fork, not here)
+call-e-contribution/

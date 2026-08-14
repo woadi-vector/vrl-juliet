@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Juliet — Target Architecture (v1)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --card: #171a21; --ink: #e8eaed; --muted: #9aa0aa;
+    --aws: #ff9900; --calle: #4da3ff; --line: #2a2f3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 32px 24px 56px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  .diagram {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; overflow-x: auto;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 18px; margin: 20px 2px 0; font-size: 13px; color: var(--muted);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 18px; line-height: 1.5; }
+  .note b { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Juliet — Target Architecture <span style="color:var(--muted);font-weight:400;">(v1 draft)</span></h1>
+  <p class="sub">One core build, two hackathon submissions. Orange = the AWS "Agents for Humans" entry (Juliet on Strands). Blue = the CALL-E entry (the phone skill Juliet uses).</p>
+
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    J["🧑 Jason / VRL"]
+    P["📞 Employees &amp; Customers"]
+
+    subgraph UI["UI LAYER — Lovable (React), public URL"]
+      DASH["Juliet Dashboard<br/><small>decision queue · approvals · call results</small>"]
+    end
+
+    subgraph DATA["DATA — Supabase"]
+      DB[("Postgres<br/><small>tasks · contacts · call_logs · decisions</small>")]
+      AUTH["Auth"]
+    end
+
+    subgraph AGENT["AGENT ENGINE — Strands (Python) on Bedrock AgentCore &nbsp;·&nbsp; built in Claude Code"]
+      CORE["Juliet Core Agent<br/><small>Claude model + agent loop</small>"]
+      TOOLS["@tool<br/><small>calendar · email · task queue · escalate</small>"]
+      MEM[("AgentCore Memory")]
+      MCP{{"CALL-E MCP tools<br/><small>plan_call · run_call · get_call_run</small>"}}
+    end
+
+    SCHED[["⏱ EventBridge schedule<br/><small>background loop</small>"]]
+    CALLE["CALL-E platform<br/><small>places real phone calls</small>"]
+    GAPI["Google Calendar / Gmail"]
+
+    J --> DASH
+    DASH <--> DB
+    DASH <--> AUTH
+    SCHED --> CORE
+    CORE --> TOOLS
+    CORE -.-> MEM
+    CORE --> MCP
+    TOOLS <--> DB
+    TOOLS <--> GAPI
+    MCP --> CALLE
+    CALLE <-->|"live conversation"| P
+    CORE -->|"decision needed"| DB
+    DB -->|"realtime"| DASH
+    DASH -->|"approve / deny"| DB
+
+    classDef aws fill:#3a2a00,stroke:#ff9900,stroke-width:1.5px,color:#ffe6bf;
+    classDef calle fill:#0d2740,stroke:#4da3ff,stroke-width:1.5px,color:#cfe6ff;
+    classDef plain fill:#171a21,stroke:#3a4150,color:#e8eaed;
+    classDef ext fill:#141821,stroke:#2a2f3a,color:#9aa0aa;
+
+    class CORE,TOOLS,MEM,SCHED aws;
+    class MCP,CALLE calle;
+    class DASH,DB,AUTH plain;
+    class J,P,GAPI ext;
+    </pre>
+  </div>
+
+  <div class="legend">
+    <span><i class="swatch" style="background:#ff9900"></i> AWS entry — Juliet on Strands + AgentCore</span>
+    <span><i class="swatch" style="background:#4da3ff"></i> CALL-E entry — the phone skill</span>
+    <span><i class="swatch" style="background:#3a4150"></i> UI &amp; data (Lovable / Supabase)</span>
+    <span><i class="swatch" style="background:#2a2f3a"></i> people &amp; external APIs</span>
+  </div>
+
+  <p class="note">
+    <b>The one boundary that matters:</b> today Juliet's logic lives inside Lovable. In the rebuild, all reasoning moves to the Strands service (orange) — Lovable is demoted to the dashboard only. <b>Two kinds of memory, don't conflate them:</b> Supabase holds app data (tasks, contacts, call logs, pending decisions); AgentCore Memory holds Juliet's working/long-term memory (your preferences, past decisions). <b>The escalation loop</b> is the AWS thesis in one arrow: the agent writes a "decision needed" row → the dashboard surfaces it → you approve → the agent proceeds. She only pings you when there's a real decision.
+  </p>
+</div>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'loose',
+    flowchart: { curve: 'basis', padding: 14 } });
+</script>
+</body>
+</html>

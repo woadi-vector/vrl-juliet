@@ -1,0 +1,11 @@
+{
+  "name": "juliet-agent-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Signed Function URL proxy: browser -> InvokeAgentRuntime(chat).",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-agentcore": "^3.700.0",
+    "jose": "^5.9.0"
+  }
+}

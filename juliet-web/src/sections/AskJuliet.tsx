@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { agentConfigured, chatWithJuliet } from "../lib/agent";
+import { juliet } from "../lib/juliet-mood";
 import { Section, Card } from "../components/ui";
 
 // On-demand chat with the AgentCore-hosted core agent. Hidden entirely until the
@@ -17,10 +18,14 @@ export function AskJuliet() {
     if (!prompt.trim()) return;
     setBusy(true);
     setError(null);
+    juliet.thinking();
     try {
-      setReply(await chatWithJuliet(prompt.trim()));
+      const r = await chatWithJuliet(prompt.trim());
+      setReply(r);
+      juliet.say(r);
     } catch (err) {
       setError((err as Error).message);
+      juliet.idle();
     }
     setBusy(false);
   }

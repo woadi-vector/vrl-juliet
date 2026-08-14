@@ -1,4 +1,6 @@
 import { useAuth } from "../lib/auth";
+import { JulietAvatar } from "../components/JulietAvatar";
+import { useJulietRealtime } from "../lib/useJulietRealtime";
 import { AskJuliet } from "../sections/AskJuliet";
 import { Readiness } from "../sections/Readiness";
 import { Decisions } from "../sections/Decisions";
@@ -16,6 +18,7 @@ function todayLabel(): string {
 
 export function Today() {
   const { user, signOut } = useAuth();
+  useJulietRealtime(); // read-only: subscribe once so the avatar reacts to live rows
 
   return (
     <div className="wrap">
@@ -40,9 +43,9 @@ export function Today() {
           </div>
         </div>
         <div className="who">
-          {/* Juliet assistant chip — mount point for the persona voice/avatar later. */}
-          <div className="assistant" title="Your assistant — voice & face plug in here">
-            <div className="avatar">J</div>
+          {/* Juliet assistant chip — the live avatar reacts to what's happening. */}
+          <div className="assistant" title="Your assistant">
+            <JulietAvatar size={30} />
             <span className="nm">Juliet</span>
           </div>
           {user?.email && <span className="email">{user.email}</span>}

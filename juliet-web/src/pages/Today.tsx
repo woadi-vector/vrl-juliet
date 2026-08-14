@@ -23,9 +23,23 @@ function todayLabel(): string {
 
 // Panels stay mounted (data persists, guide re-parks smoothly); only the active one
 // is shown. The active panel carries data-active="true" — the guide scopes to it.
-function Panel({ tab, active, children }: { tab: string; active: string; children: ReactNode }) {
+function Panel({
+  tab,
+  active,
+  home,
+  children,
+}: {
+  tab: string;
+  active: string;
+  home?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="cc-panel" data-active={tab === active ? "true" : "false"}>
+    <div
+      className="cc-panel"
+      data-active={tab === active ? "true" : "false"}
+      data-cc-home={home ? "true" : undefined}
+    >
       {children}
     </div>
   );
@@ -111,7 +125,7 @@ export function Today() {
           <div className="jguide-bubble" ref={bubbleRef} />
         </div>
 
-        <Panel tab="needs" active={tab}><NeedsYou /></Panel>
+        <Panel tab="needs" active={tab} home><NeedsYou /></Panel>
         <Panel tab="decisions" active={tab}><Decisions /></Panel>
         <Panel tab="readiness" active={tab}><Readiness /></Panel>
         <Panel tab="opportunities" active={tab}><Opportunities /></Panel>

@@ -312,8 +312,34 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef, activeTab }: Ref
     return off;
   }, [findAnywhere, findEl, goTo, dockRetain]);
 
-  // Tab switch → re-anchor to the visible cards (re-park, dock-retain, or clean up).
-  useEffect(() => { sync(); }, [activeTab, sync]);
+  // On Home (load OR returning to it): proactively park on the top item — but ONLY
+  // if it's a genuine open urgent (red + actionable). The Home feed sorts urgents
+  // first, so the top urgent is the #1 item. Non-urgent tops just rest at the dock
+  // (restraint: they wait for a click). Reuses the urgent-summon path (select
+  // 'urgent') so she arrives red + pointing, with the same actionable/urgent guard
+  // that keeps a since-resolved item from pulling her. Polls until the feed renders,
+  // so pre-existing urgents already in the data on load are covered too.
+  const attendTopUrgentOnHome = useCallback(() => {
+    let cancelled = false;
+    let tries = 0;
+    const tick = () => {
+      if (cancelled) return;
+      if (parkedRef.current || atRef.current) return; // already pinned or mid-visit — leave her be
+      const root = scopeRoot();
+      if (!root || root.getAttribute("data-cc-home") !== "true") return; // Home only
+      const u = findUrgent(); // top urgent in the active (Home) scope
+      if (u && classify(u)?.urgent) { selectRef.current(u, "urgent"); return; }
+      if (++tries < 20) setTimeout(tick, 200); // ~4s for the feed to finish loading
+    };
+    tick();
+    return () => { cancelled = true; };
+  }, [scopeRoot, findUrgent]);
+
+  // Tab switch → re-anchor to the visible cards; then, on Home, maybe attend #1 urgent.
+  useEffect(() => {
+    sync();
+    return attendTopUrgentOnHome();
+  }, [activeTab, sync, attendTopUrgentOnHome]);
   // Toggle changes → dock (off) or re-travel (on) to her current spot.
   useEffect(() => { sync(); }, [move, sync]);
 

@@ -1,9 +1,12 @@
-import { useRef } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../lib/auth";
 import { JulietAvatar } from "../components/JulietAvatar";
 import { useJulietRealtime } from "../lib/useJulietRealtime";
 import { useJulietGuide } from "../lib/useJulietGuide";
+import { useCounts } from "../lib/useCounts";
+import { Tabs, type TabDef } from "../components/Tabs";
 import { AskJuliet } from "../sections/AskJuliet";
+import { NeedsYou } from "../sections/NeedsYou";
 import { Readiness } from "../sections/Readiness";
 import { Decisions } from "../sections/Decisions";
 import { Notifications } from "../sections/Notifications";
@@ -18,16 +21,50 @@ function todayLabel(): string {
   });
 }
 
+// Panels stay mounted (data persists, guide re-parks smoothly); only the active one
+// is shown. The active panel carries data-active="true" — the guide scopes to it.
+function Panel({
+  tab,
+  active,
+  home,
+  children,
+}: {
+  tab: string;
+  active: string;
+  home?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="cc-panel"
+      data-active={tab === active ? "true" : "false"}
+      data-cc-home={home ? "true" : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function Today() {
   const { user, signOut } = useAuth();
   useJulietRealtime(); // read-only: subscribe once so the avatar reacts to live rows
 
-  // Position layer for the traveling guide. She lives in the card column's left
-  // gutter and glides beside whatever card you open. Read-only UI, no DB writes.
+  const [tab, setTab] = useState("needs");
+  const counts = useCounts();
+
   const stageRef = useRef<HTMLElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  const { move, setMove } = useJulietGuide({ stageRef, guideRef, bubbleRef });
+  const { move, setMove } = useJulietGuide({ stageRef, guideRef, bubbleRef, activeTab: tab });
+
+  const TABS: TabDef[] = [
+    { key: "needs", label: "Needs you", count: counts.needs },
+    { key: "decisions", label: "Decisions", count: counts.decisions },
+    { key: "readiness", label: "Readiness", count: counts.readiness },
+    { key: "opportunities", label: "Opportunities", count: counts.opportunities },
+    { key: "calls", label: "Calls", count: counts.calls },
+    { key: "notifications", label: "Notifications", count: counts.notifications },
+  ];
 
   return (
     <div className="wrap">
@@ -52,17 +89,11 @@ export function Today() {
           </div>
         </div>
         <div className="who">
-          {/* Movement toggle — on by default, persisted. Off = she stays docked. */}
           <label className="jtoggle" title="Juliet travels to what you open">
-            <input
-              type="checkbox"
-              checked={move}
-              onChange={(e) => setMove(e.target.checked)}
-            />
+            <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
             Juliet guides me
           </label>
-          {/* Juliet name chip — a static mark only. Her single animated presence
-              is the rail guide below; there's no second avatar here anymore. */}
+          {/* Juliet name chip — a static mark; her single animated presence is the rail guide. */}
           <div className="assistant" title="Your assistant">
             <span className="assistant-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16">
@@ -80,23 +111,26 @@ export function Today() {
         </div>
       </header>
 
+      {/* Ask Juliet stays persistent above the tabs — reachable from every tab, so her
+          dock mood reactions (thinking → speaking → idle) fire no matter where you are. */}
+      <AskJuliet />
+
+      <Tabs tabs={TABS} active={tab} onSelect={setTab} />
+
       <main className="stage" ref={stageRef}>
-        {/* Juliet's single presence. At rest she docks here (top of the rail),
-            breathing and neutral. She shows the Ask-flow mood reactions right here
-            (thinking → speaking → idle) AND travels/tints/points as the guide.
-            Decorative — hidden from assistive tech (the cards + reply text are the
-            content); showBubble lets her Ask replies surface at the dock. */}
+        {/* Juliet's single presence: the rail guide. Docks here; travels within the
+            active tab; rests here (retaining her pin) when her item is on another tab. */}
         <div className="jguide" ref={guideRef} aria-hidden="true">
           <JulietAvatar guide size={60} showBubble />
           <div className="jguide-bubble" ref={bubbleRef} />
         </div>
 
-        <AskJuliet />
-        <Readiness />
-        <Decisions />
-        <Notifications />
-        <Opportunities />
-        <RecentCalls />
+        <Panel tab="needs" active={tab} home><NeedsYou /></Panel>
+        <Panel tab="decisions" active={tab}><Decisions /></Panel>
+        <Panel tab="readiness" active={tab}><Readiness /></Panel>
+        <Panel tab="opportunities" active={tab}><Opportunities /></Panel>
+        <Panel tab="calls" active={tab}><RecentCalls /></Panel>
+        <Panel tab="notifications" active={tab}><Notifications /></Panel>
       </main>
     </div>
   );

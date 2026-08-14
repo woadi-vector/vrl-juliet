@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import type { Notification } from "../lib/types";
 import { timeAgo } from "../lib/format";
 import { Section, Card, EmptyState, UrgencyPill } from "../components/ui";
+import { urgencyTier } from "../lib/guide-status";
 
 export function Notifications() {
   const [rows, setRows] = useState<Notification[] | null>(null);
@@ -43,7 +44,14 @@ export function Notifications() {
     setBusy((b) => ({ ...b, [id]: false }));
   }
 
-  const visible = (rows ?? []).filter((n) => showRead || !n.read_at);
+  // Urgent first: urgency tier (high → normal → low), then most recent within a tier.
+  const visible = (rows ?? [])
+    .filter((n) => showRead || !n.read_at)
+    .sort(
+      (a, b) =>
+        urgencyTier(a.urgency) - urgencyTier(b.urgency) ||
+        Date.parse(b.created_at) - Date.parse(a.created_at),
+    );
   const unreadCount = (rows ?? []).filter((n) => !n.read_at).length;
 
   return (

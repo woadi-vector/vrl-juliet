@@ -653,6 +653,66 @@ header.top {
   text-decoration: underline;
 }
 
+/* ---------- Command Center tabs ---------- */
+.tabbar {
+  display: flex;
+  flex-wrap: wrap; /* wrap to a second row rather than clipping a tab out of reach */
+  gap: 2px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  margin: 22px 0 4px;
+}
+.tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 9px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+}
+.tab:hover {
+  color: var(--body);
+}
+.tab.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan-bright);
+}
+.tab-count {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef2f6;
+  color: var(--muted);
+}
+.tab.active .tab-count {
+  background: var(--navy-800);
+  color: #fff;
+}
+
+/* Panels stay mounted; only the active one shows (the guide scopes to it). */
+.cc-panel[data-active="false"] {
+  display: none;
+}
+
 /* ---------- Juliet — the traveling guide ---------- */
 /* The card column is the stage; she's absolutely positioned in its left gutter and
    the hook drives translateY to align her beside a card. Gutter + guide appear only

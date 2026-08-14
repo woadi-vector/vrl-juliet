@@ -275,7 +275,12 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
           `[data-guide-kind="${kind}"][data-guide-id="${CSS.escape(id)}"]`,
         ) as HTMLElement | null;
         if (el) {
-          if (!(parkedRef.current && parkedRef.current.urgent)) select(el, 'urgent');
+          // Re-check on arrival: if it was acknowledged/closed/resolved before she
+          // got here, it's no longer urgent — don't attend it at all (never dwell on
+          // an already-handled card). And never preempt an urgent she's holding.
+          if (classify(el)?.urgent && !(parkedRef.current && parkedRef.current.urgent)) {
+            select(el, 'urgent');
+          }
           return;
         }
         if (++tries < 30) setTimeout(tick, 200); // up to ~6s for the row to render

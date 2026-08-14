@@ -77,7 +77,14 @@ export function Opportunities() {
         const soon = o.close_date != null && daysUntil(o.close_date) <= 14;
         const setAside = setAsideLabel(o.set_aside);
         return (
-          <div className="opp" key={o.id}>
+          <div
+            className="opp"
+            key={o.id}
+            data-guide-id={o.id}
+            data-guide-kind="opportunity"
+            data-guide-status={soon ? "amber" : "green"}
+            tabIndex={0}
+          >
             <div>
               <div className="ot">
                 {o.url ? (

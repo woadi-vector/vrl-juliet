@@ -64,7 +64,14 @@ export function Readiness() {
         const [pillCls, pillLabel] = LEVEL_PILL[f.level];
         const [tagCls, tagLabel] = STATUS_TAG[f.status];
         return (
-          <div className="card" key={f.id}>
+          <div
+            className="card"
+            key={f.id}
+            data-guide-id={f.id}
+            data-guide-kind="readiness"
+            data-guide-status={f.level}
+            tabIndex={0}
+          >
             <div className="d-head">
               <div className="d-title">{f.athlete_name}</div>
               <span className={`pill ${pillCls}`}>

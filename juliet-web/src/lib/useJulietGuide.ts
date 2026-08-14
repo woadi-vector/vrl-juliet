@@ -22,8 +22,6 @@ function readMove(): boolean {
 
 type CardInfo = { id: string; kind: string; status: Tint; actionable: boolean; urgent: boolean };
 
-// Read a card's guide metadata. `urgent` = an actionable item at red level (a RED
-// flag or a high-urgency decision) — the only kind she attends unprompted.
 function classify(el: HTMLElement | null): CardInfo | null {
   if (!el) return null;
   const status = (el.dataset.guideStatus as Tint) || 'neutral';
@@ -41,44 +39,61 @@ type Refs = {
   stageRef: RefObject<HTMLElement | null>;
   guideRef: RefObject<HTMLDivElement | null>;
   bubbleRef: RefObject<HTMLDivElement | null>;
+  activeTab: string;
 };
 
 /**
- * useJulietGuide — the position layer, with a "stay until resolved" rhythm.
+ * useJulietGuide — the position layer, tab-aware.
  *
- * On an ACTIONABLE card (a pending decision, an open/unacked flag) — via click or a
- * genuine urgent — she travels, tints, points, and PARKS with no timer. She leaves
- * only when that card resolves (its status flips or it leaves the DOM), then advances
- * to the next urgent item if any, else returns home. A REFERENCE card (green /
- * acknowledged / opportunity) gets a brief ~2.5s show, then she returns to her post
- * (the parked item if one's open, else home). Urgent is strongest: it self-parks and
- * pulls her off a lesser item. She never auto-wanders to non-urgent actionable cards.
- * Pure UI — reads the DOM and the mood bus, never writes to the DB.
+ * She scopes to the ACTIVE tab panel: travels to / parks on cards there, and her
+ * queries ignore the (mounted-but-hidden) inactive panels. A parked item persists
+ * across tabs — if it isn't in the active tab she rests at the rail dock (retaining
+ * the pin) and re-parks when you return to a tab that shows it. Resolution is told
+ * apart from "just not this tab" by checking whether the item still exists anywhere
+ * in the app (any panel) and is still actionable. All Branch-2 behavior is intact:
+ * stay-until-resolved, advance, reference brief-show, urgent self-park, toggle,
+ * reduced-motion. Pure UI — reads the DOM and the mood bus, never writes to the DB.
  */
-export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
+export function useJulietGuide({ stageRef, guideRef, bubbleRef, activeTab }: Refs) {
   const [move, setMoveState] = useState<boolean>(readMove);
   const moveRef = useRef(move);
   moveRef.current = move;
 
   const reducedRef = useRef(false);
-  // The actionable card she's holding at (stays until resolved). null = at post/home.
+  // The actionable card she's holding (the pin). Persists across tabs until resolved.
   const parkedRef = useRef<{ id: string; kind: string; urgent: boolean } | null>(null);
-  // The element she's currently positioned at (parked OR mid-reference-visit).
+  // The element she's currently positioned at (parked-visible OR mid-reference-visit).
   const atRef = useRef<HTMLElement | null>(null);
   const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Indirection so the mutually-recursive handlers can call each other with stable ids.
-  const fns = useRef({
-    select: (_el: HTMLElement, _src: 'click' | 'urgent') => {},
-    returnToPost: () => {},
-    advance: () => {},
-    home: () => {},
-  });
+  const selectRef = useRef<(el: HTMLElement, src: 'click' | 'urgent') => void>(() => {});
 
   const setMove = useCallback((v: boolean) => {
     setMoveState(v);
     try { localStorage.setItem(LS_KEY, v ? '1' : '0'); } catch { /* ignore */ }
   }, []);
+
+  // ---- scope: the active tab's panel (fallback to the whole stage) --------
+  const scopeRoot = useCallback((): HTMLElement | null => {
+    const stage = stageRef.current;
+    if (!stage) return null;
+    return (stage.querySelector('.cc-panel[data-active="true"]') as HTMLElement | null) ?? stage;
+  }, [stageRef]);
+  const findEl = useCallback(
+    (id: string) => scopeRoot()?.querySelector(`[data-guide-id="${CSS.escape(id)}"]`) as HTMLElement | null,
+    [scopeRoot],
+  );
+  const findAnywhere = useCallback(
+    (id: string) => stageRef.current?.querySelector(`[data-guide-id="${CSS.escape(id)}"]`) as HTMLElement | null,
+    [stageRef],
+  );
+  const inActiveScope = useCallback((el: HTMLElement | null) => !!el && !!scopeRoot()?.contains(el), [scopeRoot]);
+  // Highest-priority unresolved urgent card in the ACTIVE tab (DOM order = priority).
+  const findUrgent = useCallback((): HTMLElement | null => {
+    const els = Array.from(scopeRoot()?.querySelectorAll('[data-guide-id]') || []) as HTMLElement[];
+    for (const el of els) { if (classify(el)?.urgent) return el; }
+    return null;
+  }, [scopeRoot]);
 
   // ---- geometry ----------------------------------------------------------
   const yFor = useCallback((el: HTMLElement): number => {
@@ -95,6 +110,7 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
     [],
   );
 
+  // follow=true → instant (re-anchor); false → glide, or fade/teleport under reduced motion.
   const place = useCallback((y: number, follow: boolean) => {
     const guide = guideRef.current;
     if (!guide) return;
@@ -127,33 +143,27 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
     if (ms > 0) bubbleTimer.current = setTimeout(() => b.classList.remove('show'), ms);
   }, [bubbleRef]);
 
-  const findEl = useCallback(
-    (id: string) => stageRef.current?.querySelector(`[data-guide-id="${CSS.escape(id)}"]`) as HTMLElement | null,
-    [stageRef],
-  );
-
-  // The highest-priority unresolved urgent card currently rendered (DOM order = priority).
-  const findUrgent = useCallback((): HTMLElement | null => {
-    const els = Array.from(stageRef.current?.querySelectorAll('[data-guide-id]') || []) as HTMLElement[];
-    for (const el of els) { if (classify(el)?.urgent) return el; }
-    return null;
-  }, [stageRef]);
-
   // ---- positioning primitives -------------------------------------------
-  // Position her at an element with tint/point/bubble. Sets no timer, no parking.
-  const goTo = useCallback((el: HTMLElement, proactive: boolean): CardInfo | null => {
+  // Position her at an element (tint/point/highlight). No bubble, no parking.
+  const placeAt = useCallback((el: HTMLElement, follow: boolean): CardInfo | null => {
     const c = classify(el);
     if (!c) return null;
     clearSel();
     el.classList.add('jg-sel');
     juliet.setTint(c.status);
-    if (travelAllowed()) { place(yFor(el), false); juliet.setPose('pointing'); }
-    else { place(0, false); juliet.setPose('none'); }
+    if (travelAllowed()) { place(yFor(el), follow); juliet.setPose('pointing'); }
+    else { place(0, follow); juliet.setPose('none'); }
     atRef.current = el;
+    return c;
+  }, [clearSel, place, travelAllowed, yFor]);
+
+  const goTo = useCallback((el: HTMLElement, proactive: boolean): CardInfo | null => {
+    const c = placeAt(el, false);
+    if (!c) return null;
     const text = (proactive ? 'Heads up — this just went urgent. ' : '') + (STATUS_LINE[c.status] || '');
     if (text.trim()) showBubble(text, proactive ? 3600 : 2200);
     return c;
-  }, [clearSel, place, showBubble, travelAllowed, yFor]);
+  }, [placeAt, showBubble]);
 
   const home = useCallback(() => {
     if (returnTimer.current) { clearTimeout(returnTimer.current); returnTimer.current = null; }
@@ -167,44 +177,73 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
     atRef.current = null;
   }, [bubbleRef, clearSel, place]);
 
-  // Return to her post: the parked actionable item if it's still open, else home.
-  const returnToPost = useCallback(() => {
-    if (returnTimer.current) { clearTimeout(returnTimer.current); returnTimer.current = null; }
-    const p = parkedRef.current;
-    const el = p ? findEl(p.id) : null;
-    if (el && classify(el)?.actionable) { goTo(el, false); }
-    else { parkedRef.current = null; home(); }
-  }, [findEl, goTo, home]);
+  // Rest at the rail dock but KEEP the pin (parked item isn't in this tab).
+  const dockRetain = useCallback(() => {
+    if (bubbleTimer.current) { clearTimeout(bubbleTimer.current); bubbleTimer.current = null; }
+    bubbleRef.current?.classList.remove('show');
+    clearSel();
+    juliet.setTint('neutral');
+    juliet.setPose('none');
+    place(0, false);
+    atRef.current = null;
+  }, [bubbleRef, clearSel, place]);
 
-  // The parked item resolved — move on to the next urgent item, else home.
   const advance = useCallback(() => {
     parkedRef.current = null;
     const u = findUrgent();
-    if (u) fns.current.select(u, 'urgent');
+    if (u) selectRef.current(u, 'urgent');
     else home();
   }, [findUrgent, home]);
 
-  // Attend a card. Actionable → park (no timer). Reference → brief show → return to post.
+  // Re-evaluate where the pinned item should put her, given the active tab.
+  const reEvaluate = useCallback(() => {
+    const p = parkedRef.current;
+    if (!p) return;
+    const inScope = findEl(p.id);
+    if (inScope && classify(inScope)?.actionable) {
+      const wasThere = atRef.current?.dataset.guideId === p.id && inActiveScope(atRef.current);
+      placeAt(inScope, wasThere); // instant re-anchor if already here, glide if arriving
+      return;
+    }
+    const anywhere = findAnywhere(p.id);
+    if (!anywhere || !classify(anywhere)?.actionable) { advance(); return; } // resolved
+    dockRetain(); // exists & actionable, just not in this tab
+  }, [findEl, findAnywhere, inActiveScope, placeAt, advance, dockRetain]);
+
+  const returnToPost = useCallback(() => {
+    if (returnTimer.current) { clearTimeout(returnTimer.current); returnTimer.current = null; }
+    if (parkedRef.current) reEvaluate();
+    else home();
+  }, [reEvaluate, home]);
+
   const select = useCallback((el: HTMLElement, source: 'click' | 'urgent') => {
     if (returnTimer.current) { clearTimeout(returnTimer.current); returnTimer.current = null; }
-    const c = goTo(el, source === 'urgent');
+    const c = classify(el);
     if (!c) return;
     if (c.actionable) {
       parkedRef.current = { id: c.id, kind: c.kind, urgent: c.urgent };
+      goTo(el, source === 'urgent');
     } else {
-      returnTimer.current = setTimeout(() => fns.current.returnToPost(), REFERENCE_MS);
+      goTo(el, false); // reference — brief show, then back to post
+      returnTimer.current = setTimeout(() => returnToPost(), REFERENCE_MS);
     }
-  }, [goTo]);
+  }, [goTo, returnToPost]);
+  selectRef.current = select;
 
-  fns.current = { select, returnToPost, advance, home };
-
-  // Follow the current target during scroll / resize (instant, no glide).
   const reanchor = useCallback(() => {
     const at = atRef.current;
-    if (!at || !document.contains(at)) return;
+    if (!at || !inActiveScope(at)) return;
     if (travelAllowed()) place(yFor(at), true);
     else place(0, true);
-  }, [place, travelAllowed, yFor]);
+  }, [inActiveScope, place, travelAllowed, yFor]);
+
+  // One reconciler for every "something changed" trigger (realtime, tab switch, toggle).
+  const sync = useCallback(() => {
+    if (parkedRef.current) { reEvaluate(); return; }
+    const at = atRef.current;
+    if (at && !inActiveScope(at)) returnToPost();
+    else if (at) reanchor();
+  }, [reEvaluate, returnToPost, reanchor, inActiveScope]);
 
   // ---- effects -----------------------------------------------------------
   useEffect(() => {
@@ -221,11 +260,8 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
 
     const onActivate = (e: Event) => {
       const target = (e.target as HTMLElement | null)?.closest('[data-guide-id]') as HTMLElement | null;
-      if (target) {
-        select(target, 'click');
-      } else if (e.type === 'click' && !parkedRef.current) {
-        home(); // clicked empty space — dismiss, unless she's parked on an open item
-      }
+      if (target) select(target, 'click');
+      else if (e.type === 'click' && !parkedRef.current) home();
     };
     const onScroll = () => reanchor();
     const onResize = () => reanchor();
@@ -235,24 +271,12 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
 
-    // Detachment + advance: watch for the parked card resolving — either its
-    // actionable flag flips off (acknowledged/closed) or it leaves the DOM — using
-    // the same realtime-driven re-renders the sections already do.
-    const mo = new MutationObserver(() => {
-      const p = parkedRef.current;
-      if (p) {
-        const el = findEl(p.id);
-        if (!el || !classify(el)?.actionable) { advance(); return; }
-      }
-      const at = atRef.current;
-      if (at && !document.contains(at)) { returnToPost(); return; }
-      reanchor();
-    });
+    const mo = new MutationObserver(() => sync());
     mo.observe(stage, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-guide-status', 'data-guide-actionable'],
+      attributeFilter: ['data-guide-status', 'data-guide-actionable', 'data-active'],
     });
 
     return () => {
@@ -262,24 +286,22 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
       window.removeEventListener('resize', onResize);
       mo.disconnect();
     };
-  }, [stageRef, select, home, reanchor, advance, returnToPost, findEl]);
+  }, [stageRef, select, home, reanchor, sync]);
 
-  // Proactive urgent (RED flag / urgent decision arriving via realtime): she comes to
-  // it on her own — unless she's already holding an urgent item (finish that first;
-  // advance() will pick this one up next). The card renders after a refetch, so poll.
+  // Proactive urgent (RED flag / urgent decision via realtime): come to it on her own.
   useEffect(() => {
-    const off = juliet.onUrgent(({ kind, id }) => {
+    const off = juliet.onUrgent(({ id }) => {
       let tries = 0;
       const tick = () => {
-        const el = stageRef.current?.querySelector(
-          `[data-guide-kind="${kind}"][data-guide-id="${CSS.escape(id)}"]`,
-        ) as HTMLElement | null;
-        if (el) {
-          // Re-check on arrival: if it was acknowledged/closed/resolved before she
-          // got here, it's no longer urgent — don't attend it at all (never dwell on
-          // an already-handled card). And never preempt an urgent she's holding.
-          if (classify(el)?.urgent && !(parkedRef.current && parkedRef.current.urgent)) {
-            select(el, 'urgent');
+        const anywhere = findAnywhere(id);
+        if (anywhere) {
+          // Re-check on arrival: still genuinely urgent, and don't preempt an urgent
+          // she's already holding.
+          if (classify(anywhere)?.urgent && !(parkedRef.current && parkedRef.current.urgent)) {
+            parkedRef.current = { id, kind: anywhere.dataset.guideKind || '', urgent: true };
+            const inScope = findEl(id);
+            if (inScope) goTo(inScope, true); // it's in the active tab → travel + heads-up
+            else dockRetain(); // pinned; she'll travel when you open the tab that shows it
           }
           return;
         }
@@ -288,20 +310,12 @@ export function useJulietGuide({ stageRef, guideRef, bubbleRef }: Refs) {
       tick();
     });
     return off;
-  }, [stageRef, select]);
+  }, [findAnywhere, findEl, goTo, dockRetain]);
 
-  // Toggle changes: off docks her (keeps tint/park); on re-travels to her current spot.
-  useEffect(() => {
-    const at = atRef.current;
-    if (!at || !document.contains(at)) return;
-    if (move && window.innerWidth >= BREAKPOINT) {
-      place(yFor(at), false);
-      juliet.setPose('pointing');
-    } else {
-      place(0, false);
-      juliet.setPose('none');
-    }
-  }, [move, place, yFor]);
+  // Tab switch → re-anchor to the visible cards (re-park, dock-retain, or clean up).
+  useEffect(() => { sync(); }, [activeTab, sync]);
+  // Toggle changes → dock (off) or re-travel (on) to her current spot.
+  useEffect(() => { sync(); }, [move, sync]);
 
   return { move, setMove };
 }
